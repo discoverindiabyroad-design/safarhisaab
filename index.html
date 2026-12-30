@@ -45,7 +45,7 @@ section{border-radius:16px}input,select,button{border-radius:12px}button.go{min-
 <button class="alt" id="scanb" type="button">📷 Scan bill</button><input id="cam" type="file" accept="image/*" capture="environment" hidden><div id="pickamt" style="margin-bottom:8px"></div><div id="cats2"></div><div class="g"><select id="cat" aria-label="Category"></select><input id="amt" type="number" inputmode="decimal" placeholder="Amount" aria-label="Amount">
 <input id="desc" placeholder="Note (optional)" aria-label="Note"><input id="date" type="date" aria-label="Date">
 <select id="payer" aria-label="Paid by"></select><select id="mode" aria-label="Split type"><option value="head">Split per head</option><option value="family">Split per family</option><option value="self">Payer’s own, no split</option></select></div>
-<div id="ff" hidden><label>Fuel details (enter price and litres, amount fills itself)</label><div class="g"><select id="ft" aria-label="Fuel type"><option>Petrol</option><option>Diesel</option><option>CNG</option><option>EV</option></select><input id="fr" type="number" inputmode="decimal" placeholder="Price per litre" aria-label="Price per unit"><input id="fq" type="number" inputmode="decimal" placeholder="Litres filled" aria-label="Quantity filled"></div><button class="alt" id="gps" type="button">📍 Add pump location</button><input id="pl" placeholder="Pump name" aria-label="Pump name" style="margin-bottom:8px"></div>
+<div id="ff" hidden><label>Fuel details (enter price and litres, enter any two, the third fills itself)</label><div class="g"><select id="ft" aria-label="Fuel type"><option>Petrol</option><option>Diesel</option><option>CNG</option><option>EV</option></select><input id="fr" type="number" inputmode="decimal" placeholder="Price per litre" aria-label="Price per unit"><input id="fq" type="number" inputmode="decimal" placeholder="Litres filled" aria-label="Quantity filled"></div><button class="alt" id="gps" type="button">📍 Add pump location</button><input id="pl" placeholder="Pump name" aria-label="Pump name" style="margin-bottom:8px"></div>
 <p><label><input type="checkbox" id="kit" style="width:auto"> Paid from trip fund</label></p><label>Shared by</label><div class="chips" id="who"></div>
 <button class="go" id="add">Add expense</button>
 </section>
@@ -212,7 +212,7 @@ $('addp').onclick=()=>{const n=$('pn').value.trim();if(!n)return say('Enter a na
 $('add').onclick=()=>{const amt=Math.round(+$('amt').value*100),by=$('kit').checked?$('cashier').value:$('payer').value,who=Object.keys(S.parties).filter(sel);
  if(!(amt>0)||!by||($('mode').value!='self'&&!who.length)){alertMsg('Add an amount, a payer and at least one sharer.');return}
  put('expenses',editing||uid(),{cat:$('cat').value,amt,desc:$('desc').value.trim(),date:$('date').value||today(),by,mode:$('mode').value,who,...($('kit').checked?{kit:1}:{}),...($('cat').value==CATS[0]?{fuel:{type:$('ft').value,rate:+$('fr').value||0,qty:+$('fq').value||0,...loc,place:$('pl').value.trim()}}:{})});
- editing=null;off.clear(),on.clear();$('amt').value=$('desc').value=$('fr').value=$('fq').value=$('pl').value='';loc={};$('kit').checked=false;$('pickamt').textContent='';$('add').textContent='Add expense';draw()};
+ editing=null;off.clear(),on.clear();$('amt').value=$('desc').value=$('fr').value=$('fq').value=$('pl').value='';loc={};auto='';$('kit').checked=false;$('pickamt').textContent='';$('add').textContent='Add expense';draw()};
 function alertMsg(t){$('add').textContent=t;setTimeout(()=>$('add').textContent=editing?'Save changes':'Add expense',2500)}
 let loc={};
 function fundData(){const a=Object.values(S.expenses).filter(e=>e.kit),sum=l=>l.reduce((x,e)=>x+e.amt,0);return{a,inn:sum(a.filter(e=>e.pay)),out:sum(a.filter(e=>!e.pay))}}
@@ -299,8 +299,18 @@ $('cam').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)re
 const unit=t=>({CNG:'kg',EV:'kWh'})[t]||'L';
 function ff(){const on=$('cat').value==CATS[0],u=unit($('ft').value);$('ff').hidden=!on;document.querySelectorAll('#cats2 button').forEach(b=>b.classList.toggle('on',b.dataset.cat==$('cat').value));$('fr').placeholder='Price per '+(u=='L'?'litre':u);$('fq').placeholder=(u=='L'?'Litres':u)+' filled'}
 $('cat').onchange=$('ft').onchange=ff;
-$('fr').oninput=$('fq').oninput=()=>{const r=+$('fr').value,q=+$('fq').value;if(r>0&&q>0)$('amt').value=(r*q).toFixed(2)};
-$('amt').oninput=()=>{const r=+$('fr').value,a=+$('amt').value;if($('cat').value==CATS[0]&&r>0&&a>0)$('fq').value=(a/r).toFixed(2)};
+let auto='';
+function calcFuel(k){
+ const v=()=>({amt:+$('amt').value,fr:+$('fr').value,fq:+$('fq').value}),x=v();
+ if($('cat').value!=CATS[0])return;
+ const can=t=>t=='amt'?x.fr>0&&x.fq>0:t=='fr'?x.amt>0&&x.fq>0:x.amt>0&&x.fr>0;
+ if(auto==k)auto='';
+ let t=auto&&can(auto)?auto:'';
+ if(!t)t=(k=='amt'?['fq','fr']:k=='fr'?['amt','fq']:['amt','fr']).find(can)||'';
+ if(!t)return;
+ auto=t;$(t).value=(t=='amt'?x.fr*x.fq:x.amt/(t=='fr'?x.fq:x.fr)).toFixed(2);
+}
+$('amt').oninput=()=>calcFuel('amt');$('fr').oninput=()=>calcFuel('fr');$('fq').oninput=()=>calcFuel('fq');
 $('k0').onchange=$('k1').onchange=()=>put('meta','trip',{...S.meta,k0:+$('k0').value||0,k1:+$('k1').value||0});
 $('st').onchange=()=>fuelStats();
 function fuelStats(){
@@ -319,7 +329,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
  if(d.ep){const m=S.parties[d.ep];ep=d.ep;$('pn').value=m.name;$('ph').value=m.heads;$('pm').value=m.phone||'';$('pu').value=m.upi||'';$('addp').textContent='Save changes';say('Editing '+m.name+': name, heads, mobile and UPI ID.');$('pn').scrollIntoView({block:'center'})}
  if(d.rep)save('report-'+name(d.rep).replace(/[^\p{L}\p{N}]+/gu,'-')+'.txt',mine(d.rep));
  if(d.pay){const[a,c,m]=d.pay.split('|');put('expenses',uid(),{pay:1,by:a,to:c,amt:+m,date:today(),who:[]})}
- if(d.edit){const e=S.expenses[d.edit];editing=d.edit;off=new Set(Object.keys(S.parties).filter(i=>!e.who.includes(i)));on=new Set(e.who);$('cat').value=e.cat;$('amt').value=e.amt/100;$('desc').value=e.desc;$('date').value=e.date;draw();$('payer').value=e.by;$('mode').value=e.mode;$('kit').checked=!!e.kit;$('ft').value=e.fuel?.type||'Petrol';$('fr').value=e.fuel?.rate||'';$('fq').value=e.fuel?.qty||'';$('pl').value=e.fuel?.place||'';loc=e.fuel?.lat?{lat:e.fuel.lat,lon:e.fuel.lon}:{};ff();$('add').textContent='Save changes';$('amt').scrollIntoView({block:'center'})}
+ if(d.edit){const e=S.expenses[d.edit];editing=d.edit;off=new Set(Object.keys(S.parties).filter(i=>!e.who.includes(i)));on=new Set(e.who);$('cat').value=e.cat;$('amt').value=e.amt/100;$('desc').value=e.desc;$('date').value=e.date;draw();$('payer').value=e.by;$('mode').value=e.mode;$('kit').checked=!!e.kit;$('ft').value=e.fuel?.type||'Petrol';$('fr').value=e.fuel?.rate||'';$('fq').value=e.fuel?.qty||'';$('pl').value=e.fuel?.place||'';auto='';loc=e.fuel?.lat?{lat:e.fuel.lat,lon:e.fuel.lon}:{};ff();$('add').textContent='Save changes';$('amt').scrollIntoView({block:'center'})}
  if(d.del){const[col,id]=d.del.split('|');if(col=='parties'&&Object.values(S.expenses).some(e=>e.by==id||e.to==id||e.who.includes(id)))return say('This member has entries. Delete those first.'),$('note').scrollIntoView();
   if(b.textContent!='Sure?'){b.textContent='Sure?';return}put(col,id,null);if(id==ep){ep=null;$('pn').value=$('ph').value=$('pm').value=$('pu').value='';$('addp').textContent='Add member'}}
 });
