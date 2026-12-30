@@ -43,7 +43,7 @@ section{border-radius:16px}input,select,button{border-radius:12px}button.go{min-
 #amt{grid-column:1/-1;font-size:30px;font-weight:600;text-align:center}
 #note{position:fixed;left:12px;right:12px;bottom:76px;z-index:5;margin:0;background:var(--ink);color:var(--bg);padding:12px;border-radius:12px;font-size:14px}
 </style></head><body><main>
-<div class="stone"><div style="font-weight:700;letter-spacing:.5px;color:#f5c518">SafarHisaab</div><h1 id="tname">Our trip</h1><div class="big" id="total">₹0</div><div class="f" id="sub">Add members to start</div></div>
+<div class="stone" style="position:relative"><button id="hd" type="button" aria-label="Support the developer" title="Support the developer" style="position:absolute;top:10px;right:10px;width:44px;height:44px;min-height:44px;padding:0;border:0;border-radius:50%;background:#ffffff26;font-size:20px">❤️</button><div style="font-weight:700;letter-spacing:.5px;color:#f5c518">SafarHisaab</div><h1 id="tname">Our trip</h1><div class="big" id="total">₹0</div><div class="f" id="sub">Add members to start</div></div>
 <p id="note" role="status" hidden></p>
 
 <section><h2>Add expense</h2>
@@ -70,6 +70,7 @@ section{border-radius:16px}input,select,button{border-radius:12px}button.go{min-
 <section><h2>Delete trip</h2><p><label>Removes the current trip and its expenses without saving.</label></p><button id="wipe" style="color:var(--bad);width:100%">Delete current trip</button></section>
 <section><h2>Past trips</h2><div id="past"></div></section>
 <section><h2>Backup</h2><p><button id="bk">Save backup file</button></p><p><a href="privacy.html" style="color:var(--road)">Privacy policy</a></p><label for="rs">Restore from a backup file (replaces everything)</label><input id="rs" type="file" accept=".json,application/json"></section>
+<section id="sup"><h2>Support SafarHisaab</h2><p>SafarHisaab is free for everyone. If it helped your trip, you can support the developer with any amount. It’s completely optional.</p><p style="text-align:center"><img id="dq" hidden width="180" height="180" alt="UPI QR code to support the developer"><br><b style="user-select:text">9029111894@upi</b></p><button class="go" id="dc">Copy UPI ID</button><p><small>Paste it under “Pay to UPI ID” in your UPI app, or scan the code with another phone.</small></p></section>
 <p id="cm" role="status" style="position:sticky;bottom:env(safe-area-inset-bottom,0);background:var(--mile);color:#17211c;padding:8px;border-radius:6px" hidden></p>
 </main>
 <nav></nav>
@@ -350,7 +351,7 @@ draw();
  for(const c of ['parties','expenses','meta','trips'])db.collection(c).onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]={...d.data()});S[c]=c=='meta'?o.trip||{}:o;draw()},fail);
 })();
 
-const TABS=[['➕<br>Add',['Add expense','Trip fund','Fuel and mileage','All entries']],['⚖️<br>Balance',['Paid vs share','Who pays whom','Export report']],['📊<br>Charts',['Where the money went','Spend by day']],['👪<br>Members',['Members and families']],['🚗<br>Trip',['Edit trip','Close trip','Create new trip','Delete trip','Past trips','Backup']]];
+const TABS=[['➕<br>Add',['Add expense','Trip fund','Fuel and mileage','All entries']],['⚖️<br>Balance',['Paid vs share','Who pays whom','Export report']],['📊<br>Charts',['Where the money went','Spend by day']],['👪<br>Members',['Members and families']],['🚗<br>Trip',['Edit trip','Close trip','Create new trip','Delete trip','Past trips','Backup','Support SafarHisaab']]];
 function show(n){document.querySelectorAll('main>section').forEach(x=>x.hidden=!TABS[n][1].includes(x.querySelector('h2').textContent));document.querySelectorAll('nav button').forEach((b,i)=>b.classList.toggle('on',i==n));scrollTo(0,0)}
 TABS.forEach(([t],i)=>{const b=document.createElement('button');b.innerHTML=t;b.onclick=()=>{location.hash='t'+i};document.querySelector('nav').append(b)});
 CATS.forEach(c=>{const i=c.indexOf(' '),b=document.createElement('button');b.type='button';b.dataset.cat=c;b.innerHTML='<span>'+c.slice(0,i)+'</span>'+c.slice(i+1);b.onclick=()=>{$('cat').value=c;ff()};$('cats2').append(b)});ff();
@@ -358,6 +359,8 @@ const route=()=>{const m=location.hash.match(/^#t([0-4])$/);show(m?+m[1]:Object.
 if('contacts'in navigator&&'ContactsManager'in window){$('pick').hidden=false;$('pick').onclick=async()=>{try{const[c]=await navigator.contacts.select(['name','tel']);if(c){$('pn').value=c.name?.[0]||'';$('pm').value=c.tel?.[0]||''}}catch(e){}}}
 $('bk').onclick=()=>save('trip-backup-'+today()+'.json',JSON.stringify(S));
 $('rs').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d.parties||!d.expenses)throw 0;S={meta:d.meta||{},parties:d.parties,expenses:d.expenses,trips:d.trips||{}};localStorage.setItem('trip',JSON.stringify(S));draw();msg('Backup restored.')}catch(x){msg('That is not a valid backup file.')}e.target.value=''};
-navigator.storage?.persist?.();lib(QR).catch(()=>{});
+navigator.storage?.persist?.();lib(QR).then(()=>{const q=qrcode(0,'M');q.addData('upi://pay?pa=9029111894@upi&pn=SafarHisaab&cu=INR');q.make();$('dq').src=q.createDataURL(5);$('dq').hidden=false}).catch(()=>{});
+$('hd').onclick=()=>{location.hash='t4';setTimeout(()=>{show(4);$('sup').scrollIntoView({behavior:'smooth'})},50)};
+$('dc').onclick=async()=>{try{await navigator.clipboard.writeText('9029111894@upi');say('UPI ID copied.')}catch(e){say('Please type the UPI ID shown above.')}};
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 </script></body></html>
