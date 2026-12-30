@@ -71,7 +71,7 @@ section{border-radius:16px}input,select,button{border-radius:12px}button.go{min-
 <script>
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const CATS=['⛽ Fuel','🍛 Food','🏨 Stay','🅿️ Parking','🛣️ Toll','🚕 Transport','🎟️ Tickets','🛍️ Shopping','💊 Medical','📦 Other'];
-let S={meta:{},parties:{},expenses:{},trips:{}},db=null,editing=null,off=new Set();
+let S={meta:{},parties:{},expenses:{},trips:{}},db=null,editing=null,off=new Set(),on=new Set();const sel=i=>S.parties[i]?.left?on.has(i):!off.has(i);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const cur=()=>S.meta.cur||'₹',money=c=>(c<0?'-':'')+cur()+(Math.abs(c)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const name=i=>S.parties[i]?.name||'Removed';
@@ -108,7 +108,7 @@ function draw(){
  $('tname').textContent=S.meta.name||'Our trip';$('total').textContent=money(tot);
  $('sub').textContent=heads?`${heads} heads, ${money(Math.round(tot/heads))} average per head`+(bud?`. ${money(Math.abs(bud-tot))} ${tot>bud?'over':'left of'} budget`:''):'Add members to start';
  const keep=$('payer').value;$('payer').innerHTML=P.map(([i,p])=>`<option value="${esc(i)}">Paid by ${esc(p.name)}</option>`).join('')||'<option value="">Add a member first</option>';if(S.parties[keep])$('payer').value=keep;
- $('who').innerHTML=P.map(([i,p])=>`<label><input type="checkbox" style="width:auto" data-w="${esc(i)}" ${off.has(i)?'':'checked'}> ${esc(p.name)} (${+p.heads})</label>`).join('');
+ $('who').innerHTML=P.map(([i,p])=>`<label><input type="checkbox" style="width:auto" data-w="${esc(i)}" ${sel(i)?'checked':''}> ${esc(p.name)} (${+p.heads})${p.left?', left':''}</label>`).join('');
  const max=Math.max(1,...Object.values(t).flatMap(x=>[x.paid,x.share]));
  $('bal').innerHTML=P.map(([i,p])=>{const x=t[i];return`<div class="row"><div style="flex:1">${esc(p.name)}<small>Paid ${money(x.paid)}, share ${money(x.share)}</small><div class="bar" style="width:${x.paid/max*100}%"></div><div class="bar s" style="width:${x.share/max*100}%"></div></div><b class="${x.net<0?'neg':'pos'}">${x.net<0?'owes ':'gets '}${money(Math.abs(x.net))}</b></div>`}).join('')||'No members yet.';
  $('settle').innerHTML=moves.map(([a,b,m])=>`<div class="row"><span>${esc(name(a))} pays ${esc(name(b))} <b>${money(m)}</b></span><button data-pay="${esc(a)}|${esc(b)}|${m}">Mark paid</button></div>`).join('')||'All settled.';
@@ -121,7 +121,7 @@ function draw(){
  ff();fuelStats();fundView();
  const q=$('find').value.toLowerCase();
  $('list').innerHTML=all.map(([i,e])=>{const title=e.pay?(e.kit?'Fund contribution':`Payment to ${name(e.to)}`):`${e.cat} ${e.desc}`;if(!(title+name(e.by)+e.date).toLowerCase().includes(q))return'';return`<div class="row"><div>${esc(title)}<small>${esc(e.date)}, ${esc(name(e.by))}${e.kit&&!e.pay?' (fund)':''}${e.pay?'':', '+({head:'per head',family:'per family',self:'own'})[e.mode]}${e.fuel?.qty?esc(', '+e.fuel.qty+' '+unit(e.fuel.type)+' '+e.fuel.type+(e.fuel.rate?' at '+cur()+e.fuel.rate:'')):''}${e.fuel?.lat?` <a href="https://maps.google.com/?q=${+e.fuel.lat},${+e.fuel.lon}" target="_blank" rel="noopener">📍 ${esc(e.fuel.place||'Map')}</a>`:e.fuel?.place?esc(', '+e.fuel.place):''}</small></div><div><b>${money(e.amt)}</b> ${e.pay?'':`<button data-edit="${esc(i)}" aria-label="Edit">✎</button>`} <button data-del="expenses|${esc(i)}" aria-label="Delete">✕</button></div></div>`}).join('');
- if(!($('people').contains(document.activeElement)&&document.activeElement.tagName=='INPUT'))$('people').innerHTML=P.map(([i,p])=>{const n=wa(p.phone);return`<div class="row" style="flex-wrap:wrap"><span>${esc(p.name)}, ${+p.heads} head(s)</span><span><button data-ep="${esc(i)}">Edit</button> <button data-del="parties|${esc(i)}" aria-label="Remove">✕</button></span><input type="tel" data-ph="${esc(i)}" value="${esc(p.phone)}" placeholder="Mobile number" aria-label="Mobile of ${esc(p.name)}"><div>${n?`<a href="https://wa.me/${n}?text=${encodeURIComponent(mine(i))}" target="_blank" rel="noopener" style="color:var(--road);font-weight:600;margin-right:12px">Send on WhatsApp</a>`:''}<button data-rep="${esc(i)}">Download report</button></div></div>`}).join('');
+ if(!($('people').contains(document.activeElement)&&document.activeElement.tagName=='INPUT'))$('people').innerHTML=P.map(([i,p])=>{const n=wa(p.phone);return`<div class="row" style="flex-wrap:wrap"><span>${esc(p.name)}, ${+p.heads} head(s)${p.left?', left':''}</span><span><button data-left="${esc(i)}">${p.left?'Rejoin':'Left trip'}</button> <button data-ep="${esc(i)}">Edit</button> <button data-del="parties|${esc(i)}" aria-label="Remove">✕</button></span><input type="tel" data-ph="${esc(i)}" value="${esc(p.phone)}" placeholder="Mobile number" aria-label="Mobile of ${esc(p.name)}"><div>${n?`<a href="https://wa.me/${n}?text=${encodeURIComponent(mine(i))}" target="_blank" rel="noopener" style="color:var(--road);font-weight:600;margin-right:12px">Send on WhatsApp</a>`:''}<button data-rep="${esc(i)}">Download report</button></div></div>`}).join('');
 }
 const wa=v=>{let n=String(v||'').replace(/\D/g,'').replace(/^0+/,'');if(n.length==10&&cur()=='₹')n='91'+n;return n.length>7?n:''};
 const rows=()=>Object.values(S.expenses).sort((a,b)=>a.date.localeCompare(b.date));
@@ -147,7 +147,7 @@ async function swap(next){
   S[c]={...next[c]};
  }
  if(db)await db.doc('meta/trip').set(next.meta);S.meta=next.meta;
- editing=ep=null;off.clear();for(const i of ['pn','ph','pm','amt','desc','nn'])$(i).value='';$('add').textContent='Add expense';$('addp').textContent='Add member';
+ editing=ep=null;off.clear(),on.clear();for(const i of ['pn','ph','pm','amt','desc','nn'])$(i).value='';$('add').textContent='Add expense';$('addp').textContent='Add member';
 }
 async function run(fn,done){
  if(busy)return;busy=true;
@@ -159,7 +159,7 @@ $('close').onclick=()=>{if(!Object.keys(S.expenses).length)return msg('Add an ex
  const data=snap(),id=uid(),rec={name:data.meta.name||'Our trip',at:Date.now(),data};
  run(async()=>{if(db)await db.doc('trips/'+id).set(rec);S.trips[id]=rec;await swap(empty())},'Trip closed and saved under Past trips.')};
 $('create').onclick=()=>{const n=$('nn').value.trim();if(!n)return msg('Enter the new trip name.');if(Object.keys(S.expenses).length)return msg('Close or delete the current trip first.');
- const last=Object.values(S.trips).sort((a,b)=>b.at-a.at)[0],parties=$('km2').checked&&last?{...S.parties,...last.data.parties}:{...S.parties};
+ const last=Object.values(S.trips).sort((a,b)=>b.at-a.at)[0],parties=$('km2').checked&&last?{...S.parties,...Object.fromEntries(Object.entries(last.data.parties).map(([k,v])=>[k,{...v,left:false}]))}:{...S.parties};
  run(()=>swap({meta:{name:n,cur:cur(),budget:0},parties,expenses:{}}),'New trip created.')};
 $('wipe').onclick=()=>{if(sure($('wipe')))run(()=>swap(empty()),'Current trip deleted.')};
 function reopen(id){
@@ -201,12 +201,12 @@ let ep=null;
 const today=()=>new Date().toLocaleDateString('en-CA');
 $('cat').innerHTML=CATS.map(c=>`<option>${c}</option>`).join('');$('date').value=today();
 $('find').oninput=draw;
-$('who').onchange=e=>{const i=e.target.dataset.w;e.target.checked?off.delete(i):off.add(i)};
-$('addp').onclick=()=>{const n=$('pn').value.trim();if(!n)return say('Enter a name first.');put('parties',ep||uid(),{name:n,heads:Math.max(1,Math.floor(+$('ph').value||1)),phone:$('pm').value.trim()});$('pn').value=$('ph').value=$('pm').value='';say(ep?'Changes saved.':'Member added.');ep=null;$('addp').textContent='Add member'};
-$('add').onclick=()=>{const amt=Math.round(+$('amt').value*100),by=$('kit').checked?$('cashier').value:$('payer').value,who=Object.keys(S.parties).filter(i=>!off.has(i));
+$('who').onchange=e=>{const i=e.target.dataset.w;if(e.target.checked){off.delete(i);on.add(i)}else{off.add(i);on.delete(i)}};
+$('addp').onclick=()=>{const n=$('pn').value.trim();if(!n)return say('Enter a name first.');put('parties',ep||uid(),{...(ep?S.parties[ep]:{}),name:n,heads:Math.max(1,Math.floor(+$('ph').value||1)),phone:$('pm').value.trim()});$('pn').value=$('ph').value=$('pm').value='';say(ep?'Changes saved.':'Member added.');ep=null;$('addp').textContent='Add member'};
+$('add').onclick=()=>{const amt=Math.round(+$('amt').value*100),by=$('kit').checked?$('cashier').value:$('payer').value,who=Object.keys(S.parties).filter(sel);
  if(!(amt>0)||!by||($('mode').value!='self'&&!who.length)){alertMsg('Add an amount, a payer and at least one sharer.');return}
  put('expenses',editing||uid(),{cat:$('cat').value,amt,desc:$('desc').value.trim(),date:$('date').value||today(),by,mode:$('mode').value,who,...($('kit').checked?{kit:1}:{}),...($('cat').value==CATS[0]?{fuel:{type:$('ft').value,rate:+$('fr').value||0,qty:+$('fq').value||0,...loc,place:$('pl').value.trim()}}:{})});
- editing=null;off.clear();$('amt').value=$('desc').value=$('fr').value=$('fq').value=$('pl').value='';loc={};$('kit').checked=false;$('pickamt').textContent='';$('add').textContent='Add expense';draw()};
+ editing=null;off.clear(),on.clear();$('amt').value=$('desc').value=$('fr').value=$('fq').value=$('pl').value='';loc={};$('kit').checked=false;$('pickamt').textContent='';$('add').textContent='Add expense';draw()};
 function alertMsg(t){$('add').textContent=t;setTimeout(()=>$('add').textContent=editing?'Save changes':'Add expense',2500)}
 let loc={};
 function fundData(){const a=Object.values(S.expenses).filter(e=>e.kit),sum=l=>l.reduce((x,e)=>x+e.amt,0);return{a,inn:sum(a.filter(e=>e.pay)),out:sum(a.filter(e=>!e.pay))}}
@@ -306,12 +306,13 @@ function fuelStats(){
 }
 $('save').onclick=()=>put('meta','trip',{...S.meta,name:$('sn').value.trim(),budget:+$('sb').value||0,cur:$('sc').value});
 document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.left){const m=S.parties[d.left];off.delete(d.left);on.delete(d.left);b.blur();put('parties',d.left,{...m,left:!m.left});say(m.left?m.name+' rejoined.':m.name+' marked as left.')}
  if(d.te)reopen(d.te);
  if(d.tr){const x=S.trips[d.tr];save('report-'+x.name.replace(/[^\p{L}\p{N}]+/gu,'-')+'.html',use(x.data,full))}
  if(d.ep){const m=S.parties[d.ep];ep=d.ep;$('pn').value=m.name;$('ph').value=m.heads;$('pm').value=m.phone||'';$('addp').textContent='Save changes';$('pn').scrollIntoView({block:'center'})}
  if(d.rep)save('report-'+name(d.rep).replace(/[^\p{L}\p{N}]+/gu,'-')+'.txt',mine(d.rep));
  if(d.pay){const[a,c,m]=d.pay.split('|');put('expenses',uid(),{pay:1,by:a,to:c,amt:+m,date:today(),who:[]})}
- if(d.edit){const e=S.expenses[d.edit];editing=d.edit;off=new Set(Object.keys(S.parties).filter(i=>!e.who.includes(i)));$('cat').value=e.cat;$('amt').value=e.amt/100;$('desc').value=e.desc;$('date').value=e.date;draw();$('payer').value=e.by;$('mode').value=e.mode;$('kit').checked=!!e.kit;$('ft').value=e.fuel?.type||'Petrol';$('fr').value=e.fuel?.rate||'';$('fq').value=e.fuel?.qty||'';$('pl').value=e.fuel?.place||'';loc=e.fuel?.lat?{lat:e.fuel.lat,lon:e.fuel.lon}:{};ff();$('add').textContent='Save changes';$('amt').scrollIntoView({block:'center'})}
+ if(d.edit){const e=S.expenses[d.edit];editing=d.edit;off=new Set(Object.keys(S.parties).filter(i=>!e.who.includes(i)));on=new Set(e.who);$('cat').value=e.cat;$('amt').value=e.amt/100;$('desc').value=e.desc;$('date').value=e.date;draw();$('payer').value=e.by;$('mode').value=e.mode;$('kit').checked=!!e.kit;$('ft').value=e.fuel?.type||'Petrol';$('fr').value=e.fuel?.rate||'';$('fq').value=e.fuel?.qty||'';$('pl').value=e.fuel?.place||'';loc=e.fuel?.lat?{lat:e.fuel.lat,lon:e.fuel.lon}:{};ff();$('add').textContent='Save changes';$('amt').scrollIntoView({block:'center'})}
  if(d.del){const[col,id]=d.del.split('|');if(col=='parties'&&Object.values(S.expenses).some(e=>e.by==id||e.to==id||e.who.includes(id)))return say('This member has entries. Delete those first.'),$('note').scrollIntoView();
   if(b.textContent!='Sure?'){b.textContent='Sure?';return}put(col,id,null);if(id==ep){ep=null;$('pn').value=$('ph').value=$('pm').value='';$('addp').textContent='Add member'}}
 });
